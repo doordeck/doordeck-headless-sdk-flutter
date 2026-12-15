@@ -51,6 +51,8 @@ Initializes the native SDK against an API environment (`prod`, `staging` or `dev
 await DoordeckHeadlessSdkFlutter.initialize(apiEnvironment: ApiEnvironment.staging);
 ```
 
+> **One Doordeck SDK per app:** this plugin owns the app's single instance of the native Doordeck SDK, which can only be initialized once per process. Don't combine it in one app with another plugin that also initializes the Doordeck SDK, such as the UI plugin `doordeck_sdk_flutter`: whichever initializes second fails, or changes the environment of the other.
+
 ## Authentication Methods
 
 #### `login(String email, String password)`

@@ -12,6 +12,11 @@ class DoordeckHeadlessSdkFlutter {
   ///
   /// Optional: without it, the first call initializes the SDK against [ApiEnvironment.prod].
   /// Await it before any other call. Calling it again points the SDK at another environment.
+  ///
+  /// This plugin owns the app's single instance of the native Doordeck SDK, which can only be
+  /// initialized once per process. Don't combine it in one app with another plugin that also
+  /// initializes the Doordeck SDK, such as `doordeck_sdk_flutter`: whichever initializes second
+  /// fails, or changes the environment of the other.
   static Future<void> initialize({
     ApiEnvironment apiEnvironment = ApiEnvironment.prod,
   }) {
