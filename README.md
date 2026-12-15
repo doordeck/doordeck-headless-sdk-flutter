@@ -18,6 +18,8 @@ Then run:
 flutter pub get
 ```
 
+The plugin requires Flutter 3.50.1 or higher (Dart 3.14).
+
 ### Android requirements
 - `minSdk` 26 or higher.
 - `compileSdk` 37 or higher: the Doordeck SDK declares it as its minimum compile SDK.

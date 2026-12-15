@@ -10,6 +10,7 @@
 
 No method signature changed, but:
 
+- The plugin requires Flutter 3.50.1 or higher (Dart 3.14).
 - Android apps need `minSdk` 26, `compileSdk` 37 and the Kotlin Gradle plugin 2.4 or higher.
 - iOS: the `DoordeckSDK` pod is no longer published, so `pod install` downloads the SDK xcframework from the Doordeck CDN and checks its SHA-256. It has no `x86_64` simulator slice: apps must exclude `x86_64` from simulator builds (see the README).
 - `UserDetailsResponse.certificateChainAboutToExpire` and `tokenAboutToExpire` now report whether the certificate chain or auth token is invalid or expired: SDK 2.x has no "about to expire" check. `getUserDetails` refreshes an expired auth token when it can.
