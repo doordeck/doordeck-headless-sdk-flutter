@@ -43,6 +43,8 @@ android {
     defaultConfig {
         // The Doordeck SDK requires API 26.
         minSdk = 26
+        // The Doordeck SDK AAR ships no R8 rules of its own.
+        consumerProguardFiles("consumer-rules.pro")
     }
 
     compileOptions {

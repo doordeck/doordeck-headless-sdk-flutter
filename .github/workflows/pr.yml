@@ -49,6 +49,11 @@ jobs:
         run: |
           cd example/android
           ./gradlew :doordeck_headless_sdk_flutter:testDebugUnitTest
+
+      - name: Build for Android (release, minified)
+        run: |
+          cd example
+          flutter build apk --release
   
 
   build-ios:
