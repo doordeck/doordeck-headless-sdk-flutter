@@ -231,17 +231,25 @@ internal object DoordeckSdk {
     /** The shared SDK, initialized on first use against the selected environment (production by default). */
     suspend fun get(): Doordeck = instance ?: mutex.withLock { instance ?: create() }
 
+    /** Guards [apiEnvironment] together with the environment of [instance]. */
+    private val environmentLock = Any()
+
     /** Selects the environment for the SDK, pointing the running SDK at it if there is one. */
     fun selectApiEnvironment(apiEnvironment: ApiEnvironment) {
-        this.apiEnvironment = apiEnvironment
-        instance?.contextManager()?.setApiEnvironment(apiEnvironment)
+        synchronized(environmentLock) {
+            this.apiEnvironment = apiEnvironment
+            instance?.contextManager()?.setApiEnvironment(apiEnvironment)
+        }
     }
 
-    private suspend fun create(): Doordeck =
-        KDoordeckFactory.initialize(SdkConfig.Builder().setApiEnvironment(apiEnvironment).build())
-            .also { sdk ->
-                instance = sdk
-                // In case another environment was selected while this one was initializing.
-                sdk.contextManager().setApiEnvironment(apiEnvironment)
-            }
+    private suspend fun create(): Doordeck {
+        val sdk = KDoordeckFactory.initialize(SdkConfig.Builder().setApiEnvironment(apiEnvironment).build())
+        // Another environment may have been selected while this one was initializing: publish the
+        // instance and apply the latest selection atomically, so neither can overwrite the other.
+        synchronized(environmentLock) {
+            instance = sdk
+            sdk.contextManager().setApiEnvironment(apiEnvironment)
+        }
+        return sdk
+    }
 }

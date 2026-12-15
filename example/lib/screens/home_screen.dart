@@ -19,6 +19,7 @@ class _HomeScreenState extends State<HomeScreen> {
     orElse: () => ApiEnvironment.prod,
   );
   bool _initialized = false;
+  bool _switching = false;
   String? _error;
 
   @override
@@ -31,6 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _apiEnvironment = apiEnvironment;
       _initialized = false;
+      _switching = true;
       _error = null;
     });
     try {
@@ -43,9 +45,17 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       }
       await DoordeckHeadlessSdkFlutter.initialize(apiEnvironment: apiEnvironment);
-      if (mounted) setState(() => _initialized = true);
+      if (!mounted) return;
+      setState(() {
+        _initialized = true;
+        _switching = false;
+      });
     } catch (e) {
-      if (mounted) setState(() => _error = describeError(e));
+      if (!mounted) return;
+      setState(() {
+        _error = describeError(e);
+        _switching = false;
+      });
     }
   }
 
@@ -85,7 +95,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ButtonSegment(value: ApiEnvironment.dev, label: Text('Dev')),
               ],
               selected: {_apiEnvironment},
-              onSelectionChanged: (selection) => _initialize(selection.first, logOutFirst: true),
+              // One switch at a time.
+              onSelectionChanged:
+                  _switching ? null : (selection) => _initialize(selection.first, logOutFirst: true),
             ),
             const SizedBox(height: 8),
             if (_error != null)
