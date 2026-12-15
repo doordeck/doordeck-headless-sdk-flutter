@@ -2,11 +2,14 @@ example/
 build/
 ios/Frameworks/
 .fvm/
+# The Gradle wrapper only builds the plugin on its own; apps build it with theirs. The build
+# scripts and consumer-rules.pro must ship: apps get the native SDK dependency from them.
 android/gradlew
 android/gradlew.bat
 android/gradle/
-android/*.kts
-android/*.gradle
+# This file replaces .gitignore for pub, so repeat its local files.
+local.properties
+*.iml
 
 .idea/
 .vscode/
