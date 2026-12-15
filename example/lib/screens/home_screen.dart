@@ -27,13 +27,21 @@ class _HomeScreenState extends State<HomeScreen> {
     _initialize(_apiEnvironment);
   }
 
-  Future<void> _initialize(ApiEnvironment apiEnvironment) async {
+  Future<void> _initialize(ApiEnvironment apiEnvironment, {bool logOutFirst = false}) async {
     setState(() {
       _apiEnvironment = apiEnvironment;
       _initialized = false;
       _error = null;
     });
     try {
+      if (logOutFirst) {
+        // The stored session belongs to the previous environment, which would reject its token.
+        try {
+          await DoordeckHeadlessSdkFlutter.logout();
+        } catch (_) {
+          // Nobody was logged in.
+        }
+      }
       await DoordeckHeadlessSdkFlutter.initialize(apiEnvironment: apiEnvironment);
       if (mounted) setState(() => _initialized = true);
     } catch (e) {
@@ -77,7 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ButtonSegment(value: ApiEnvironment.dev, label: Text('Dev')),
               ],
               selected: {_apiEnvironment},
-              onSelectionChanged: (selection) => _initialize(selection.first),
+              onSelectionChanged: (selection) => _initialize(selection.first, logOutFirst: true),
             ),
             const SizedBox(height: 8),
             if (_error != null)

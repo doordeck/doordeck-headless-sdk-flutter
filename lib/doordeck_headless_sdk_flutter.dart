@@ -11,7 +11,9 @@ class DoordeckHeadlessSdkFlutter {
   /// Initializes the native SDK against [apiEnvironment].
   ///
   /// Optional: without it, the first call initializes the SDK against [ApiEnvironment.prod].
-  /// Await it before any other call. Calling it again points the SDK at another environment.
+  /// Await it before any other call. Calling it again points the SDK at another environment:
+  /// call [logout] before switching, because the stored session belongs to the previous
+  /// environment and the new one rejects its auth token.
   ///
   /// This plugin owns the app's single instance of the native Doordeck SDK, which can only be
   /// initialized once per process. Don't combine it in one app with another plugin that also

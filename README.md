@@ -45,7 +45,7 @@ import 'package:doordeck_headless_sdk_flutter/doordeck_headless_sdk_flutter.dart
 ## Initialization
 
 #### `initialize({ApiEnvironment apiEnvironment = ApiEnvironment.prod})`
-Initializes the native SDK against an API environment (`prod`, `staging` or `dev`). It is optional: without it, the first call initializes the SDK against production. Await it before any other call. Calling it again points the SDK at another environment.
+Initializes the native SDK against an API environment (`prod`, `staging` or `dev`). It is optional: without it, the first call initializes the SDK against production. Await it before any other call. Calling it again points the SDK at another environment: call `logout()` before switching, because the stored session belongs to the previous environment and the new one rejects its auth token.
 
 ```dart
 await DoordeckHeadlessSdkFlutter.initialize(apiEnvironment: ApiEnvironment.staging);
