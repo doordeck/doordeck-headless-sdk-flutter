@@ -32,6 +32,9 @@ jobs:
           cd example
           flutter analyze
 
+      - name: Run Dart tests
+        run: flutter test
+
       - name: Get dependencies
         run: |
           cd example
@@ -41,6 +44,16 @@ jobs:
         run: |
           cd example
           flutter build apk --debug
+
+      - name: Run Android unit tests
+        run: |
+          cd example/android
+          ./gradlew :doordeck_headless_sdk_flutter:testDebugUnitTest
+
+      - name: Build for Android (release, minified)
+        run: |
+          cd example
+          flutter build apk --release
   
 
   build-ios:

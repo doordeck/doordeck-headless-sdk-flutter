@@ -1,3 +1,4 @@
+import 'package:doordeck_headless_sdk_flutter/models/api_environment.dart';
 import 'package:doordeck_headless_sdk_flutter/models/assisted_register_ephemeral_key_response.dart';
 import 'package:doordeck_headless_sdk_flutter/models/tile_locks_response.dart';
 import 'package:doordeck_headless_sdk_flutter/models/user_details_response.dart';
@@ -21,6 +22,11 @@ abstract class DoordeckHeadlessSdkFlutterPlatform extends PlatformInterface {
   static set instance(DoordeckHeadlessSdkFlutterPlatform instance) {
     PlatformInterface.verifyToken(instance, _token);
     _instance = instance;
+  }
+
+  /// Initialize the SDK against [apiEnvironment]
+  Future<void> initialize(ApiEnvironment apiEnvironment) {
+    throw UnimplementedError('initialize() has not been implemented.');
   }
 
   /// Login with email and password

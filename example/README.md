@@ -1,16 +1,22 @@
 # doordeck_headless_sdk_flutter_example
 
-Demonstrates how to use the doordeck_headless_sdk_flutter plugin.
+Demonstrates how to use the doordeck_headless_sdk_flutter plugin. Every screen calls the plugin's public API:
 
-## Getting Started
+- Home: picks the API environment (`initialize`) and logs out (`logout`).
+- Login (`login`) and Set Auth Token (`setAuthToken`): register the device key and say whether a verification code is needed.
+- Verification (`verify`): completes the key registration with the code sent by email.
+- User Details (`getUserDetails`).
+- Inspect Tile (`getLocksBelongingToTile`): tap a device to open it in Unlock Device.
+- Unlock Device (`unlockDevice`).
 
-This project is a starting point for a Flutter application.
+## Running
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter run
+```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+The app starts on production. To start it on staging:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter run --dart-define=DOORDECK_API_ENV=staging
+```

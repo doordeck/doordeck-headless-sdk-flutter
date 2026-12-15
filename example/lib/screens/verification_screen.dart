@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:doordeck_headless_sdk_flutter/doordeck_headless_sdk_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../styles/styles.dart';
-import '../utils/api_client.dart';
 
 class VerificationScreen extends StatefulWidget {
   const VerificationScreen({super.key});
@@ -12,23 +12,28 @@ class VerificationScreen extends StatefulWidget {
 
 class _VerificationScreenState extends State<VerificationScreen> {
   final _codeController = TextEditingController();
-  String? error;
-  bool success = false;
+  bool _loading = false;
+  bool _success = false;
+  String? _error;
 
   Future<void> _handleVerification() async {
     setState(() {
-      error = null;
-      success = false;
+      _loading = true;
+      _success = false;
+      _error = null;
     });
-
     try {
-      await ApiClient.verify(_codeController.text);
+      await DoordeckHeadlessSdkFlutter.verify(_codeController.text.trim());
+      if (!mounted) return;
       setState(() {
-        success = true;
+        _success = true;
+        _loading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        error = e.toString();
+        _error = describeError(e);
+        _loading = false;
       });
     }
   }
@@ -37,22 +42,29 @@ class _VerificationScreenState extends State<VerificationScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Verification')),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              Container(height: 20),
-              TextField(
-                controller: _codeController,
-                decoration: inputDecoration('Verification Code'),
-                keyboardType: TextInputType.number,
-              ),
-              ElevatedButton(onPressed: _handleVerification, child: const Text('Submit')),
-              if (success) const Text('Verification successful!', style: TextStyle(color: Colors.green)),
-              if (error != null) Text(error!, style: errorTextStyle),
-            ],
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 20),
+            TextField(
+              key: const Key('verificationCode'),
+              controller: _codeController,
+              decoration: inputDecoration('Verification Code'),
+              keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              key: const Key('verificationSubmit'),
+              onPressed: _loading ? null : _handleVerification,
+              child: const Text('Submit'),
+            ),
+            const SizedBox(height: 12),
+            if (_loading) const Center(child: CircularProgressIndicator()),
+            if (_success) const Text('Verification successful!', key: Key('verificationSuccess'), style: successTextStyle),
+            if (_error != null) Text(_error!, style: errorTextStyle),
+          ],
         ),
       ),
     );
