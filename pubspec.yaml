@@ -4,8 +4,8 @@ version: 0.0.1
 homepage: https://doordeck.com
 
 environment:
-  sdk: '>=3.4.4 <4.0.0'
-  flutter: '>=3.3.0'
+  sdk: '>=3.14.0 <4.0.0'
+  flutter: '>=3.50.1'
 
 dependencies:
   flutter:
