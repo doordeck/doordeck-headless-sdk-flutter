@@ -73,7 +73,7 @@ public class DoordeckHeadlessSdkFlutterPlugin: NSObject, FlutterPlugin {
         let contextManager = sdk.contextManager()
         let tokenAboutToExpire = try await contextManager.isCloudAuthTokenInvalidOrExpired(checkServerInvalidation: false)
         return response.toNativeMap(
-          userId: contextManager.getUserId()?.uuidString,
+          userId: contextManager.getUserId()?.doordeckString,
           certificateChainAboutToExpire: contextManager.isCertificateChainInvalidOrExpired(),
           tokenAboutToExpire: tokenAboutToExpire.boolValue
         )
@@ -237,9 +237,9 @@ extension AssistedRegisterEphemeralKeyResponse {
 extension TileLocksResponse {
   func toNativeMap() -> NSDictionary {
     return [
-      "siteId": siteId.uuidString,
-      "tileId": tileId.uuidString,
-      "deviceIds": deviceIds.map { $0.uuidString }
+      "siteId": siteId.doordeckString,
+      "tileId": tileId.doordeckString,
+      "deviceIds": deviceIds.map { $0.doordeckString }
     ]
   }
 }
@@ -256,4 +256,9 @@ extension UserDetailsResponse {
       "emailVerified": emailVerified
     ]
   }
+}
+
+extension UUID {
+  /// Lowercase, as the API and the Android plugin send IDs; `uuidString` is uppercase.
+  var doordeckString: String { uuidString.lowercased() }
 }
