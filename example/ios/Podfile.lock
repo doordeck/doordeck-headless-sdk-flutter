@@ -19,7 +19,7 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/integration_test/ios"
 
 SPEC CHECKSUMS:
-  doordeck_headless_sdk_flutter: ebe60599b9c6e36e32bfb9783446444c27e54f48
+  doordeck_headless_sdk_flutter: 6c329cbe41a058acf2056334ab83e62d8effe9fb
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
   integration_test: 4a889634ef21a45d28d50d622cf412dc6d9f586e
 
