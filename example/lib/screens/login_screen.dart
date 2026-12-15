@@ -31,11 +31,17 @@ class _LoginScreenState extends State<LoginScreen> {
         _emailController.text.trim(),
         _passwordController.text,
       );
-      setState(() => _response = response);
+      if (!mounted) return;
+      setState(() {
+        _response = response;
+        _loading = false;
+      });
     } catch (e) {
-      setState(() => _error = describeError(e));
-    } finally {
-      setState(() => _loading = false);
+      if (!mounted) return;
+      setState(() {
+        _error = describeError(e);
+        _loading = false;
+      });
     }
   }
 

@@ -27,11 +27,17 @@ class _SetAuthTokenScreenState extends State<SetAuthTokenScreen> {
     });
     try {
       final response = await DoordeckHeadlessSdkFlutter.setAuthToken(_tokenController.text.trim());
-      setState(() => _response = response);
+      if (!mounted) return;
+      setState(() {
+        _response = response;
+        _loading = false;
+      });
     } catch (e) {
-      setState(() => _error = describeError(e));
-    } finally {
-      setState(() => _loading = false);
+      if (!mounted) return;
+      setState(() {
+        _error = describeError(e);
+        _loading = false;
+      });
     }
   }
 

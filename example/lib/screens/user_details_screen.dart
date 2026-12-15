@@ -25,11 +25,17 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
   Future<void> _fetchUserDetails() async {
     try {
       final result = await DoordeckHeadlessSdkFlutter.getUserDetails();
-      setState(() => _userDetails = result);
+      if (!mounted) return;
+      setState(() {
+        _userDetails = result;
+        _loading = false;
+      });
     } catch (e) {
-      setState(() => _error = describeError(e));
-    } finally {
-      setState(() => _loading = false);
+      if (!mounted) return;
+      setState(() {
+        _error = describeError(e);
+        _loading = false;
+      });
     }
   }
 

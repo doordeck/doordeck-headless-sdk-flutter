@@ -24,11 +24,17 @@ class _VerificationScreenState extends State<VerificationScreen> {
     });
     try {
       await DoordeckHeadlessSdkFlutter.verify(_codeController.text.trim());
-      setState(() => _success = true);
+      if (!mounted) return;
+      setState(() {
+        _success = true;
+        _loading = false;
+      });
     } catch (e) {
-      setState(() => _error = describeError(e));
-    } finally {
-      setState(() => _loading = false);
+      if (!mounted) return;
+      setState(() {
+        _error = describeError(e);
+        _loading = false;
+      });
     }
   }
 
