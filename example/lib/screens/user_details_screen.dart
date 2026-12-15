@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:doordeck_headless_sdk_flutter/doordeck_headless_sdk_flutter.dart';
+import 'package:doordeck_headless_sdk_flutter/models/user_details_response.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../styles/styles.dart';
-import '../utils/api_client.dart';
 
 class UserDetailsScreen extends StatefulWidget {
   const UserDetailsScreen({super.key});
@@ -11,9 +12,9 @@ class UserDetailsScreen extends StatefulWidget {
 }
 
 class _UserDetailsScreenState extends State<UserDetailsScreen> {
-  Map<String, dynamic>? userDetails;
-  String? error;
-  bool loading = true;
+  UserDetailsResponse? _userDetails;
+  String? _error;
+  bool _loading = true;
 
   @override
   void initState() {
@@ -23,50 +24,66 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
 
   Future<void> _fetchUserDetails() async {
     try {
-      final result = await ApiClient.getUserDetails();
-      setState(() {
-        userDetails = result;
-        loading = false;
-      });
+      final result = await DoordeckHeadlessSdkFlutter.getUserDetails();
+      setState(() => _userDetails = result);
     } catch (e) {
-      setState(() {
-        error = e.toString();
-        loading = false;
-      });
+      setState(() => _error = describeError(e));
+    } finally {
+      setState(() => _loading = false);
     }
+  }
+
+  Widget _field(String label, String value, {Key? key}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+          SelectableText(value, key: key),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final details = _userDetails;
     return Scaffold(
       appBar: AppBar(title: const Text('User Details')),
       body: SingleChildScrollView(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 12, vertical: 20),
-        child: loading
+        padding: const EdgeInsets.all(16),
+        child: _loading
             ? const Center(child: CircularProgressIndicator())
-            : error != null
-                ? Center(child: Text(error!, style: errorTextStyle))
-                : userDetails != null
-                    ? Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SelectableText('User ID: \n${userDetails!['userId'] ?? 'N/A'}'),
-                            SelectableText('Email: \n${userDetails!['email']}'),
-                            SelectableText('Public Key: \n${userDetails!['publicKey']}'),
-                            SelectableText(
-                              userDetails!['emailVerified'] ? 'Email Verified' : 'Email Not Verified',
-                              style: TextStyle(color: userDetails!['emailVerified'] ? Colors.green : Colors.red),
-                            ),
-                            if (userDetails!['certificateChainAboutToExpire'] ?? false)
-                              const SelectableText('⚠️ Certificate Chain About to Expire', style: errorTextStyle),
-                            if (userDetails!['tokenAboutToExpire'] ?? false)
-                              const SelectableText('⚠️ Token About to Expire', style: errorTextStyle),
-                          ],
-                        ),
-                      )
-                    : const Center(child: Text('No user details available')),
+            : _error != null
+                ? Text(_error!, key: const Key('userDetailsError'), style: errorTextStyle)
+                : details == null
+                    ? const Text('No user details available')
+                    : Column(
+                        key: const Key('userDetails'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _field('User ID', details.userId ?? 'N/A'),
+                          _field('Email', details.email, key: const Key('userEmail')),
+                          _field('Display name', details.displayName ?? 'N/A'),
+                          _field('Public key', details.publicKey),
+                          const SizedBox(height: 8),
+                          Text(
+                            details.emailVerified ? 'Email verified' : 'Email not verified',
+                            style: details.emailVerified ? successTextStyle : errorTextStyle,
+                          ),
+                          Text(
+                            details.certificateChainAboutToExpire
+                                ? 'Certificate chain invalid or expired'
+                                : 'Certificate chain valid',
+                            style: details.certificateChainAboutToExpire ? errorTextStyle : successTextStyle,
+                          ),
+                          Text(
+                            details.tokenAboutToExpire ? 'Auth token invalid or expired' : 'Auth token valid',
+                            style: details.tokenAboutToExpire ? errorTextStyle : successTextStyle,
+                          ),
+                        ],
+                      ),
       ),
     );
   }

@@ -1,6 +1,9 @@
-import 'package:flutter/material.dart';
-import '../utils/api_client.dart';
+import 'package:doordeck_headless_sdk_flutter/doordeck_headless_sdk_flutter.dart';
+import 'package:doordeck_headless_sdk_flutter/models/assisted_register_ephemeral_key_response.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../styles/styles.dart';
+import 'verification_needed.dart';
 
 class SetAuthTokenScreen extends StatefulWidget {
   const SetAuthTokenScreen({super.key});
@@ -11,24 +14,24 @@ class SetAuthTokenScreen extends StatefulWidget {
 
 class _SetAuthTokenScreenState extends State<SetAuthTokenScreen> {
   final TextEditingController _tokenController = TextEditingController();
-  String? error;
-  bool? needsVerification;
+
+  bool _loading = false;
+  AssistedRegisterEphemeralKeyResponse? _response;
+  String? _error;
 
   Future<void> _handleSetAuthToken() async {
     setState(() {
-      error = null;
-      needsVerification = null;
+      _loading = true;
+      _response = null;
+      _error = null;
     });
-
     try {
-      final result = await ApiClient.setAuthToken(_tokenController.text);
-      setState(() {
-        needsVerification = result.requiresVerification;
-      });
+      final response = await DoordeckHeadlessSdkFlutter.setAuthToken(_tokenController.text.trim());
+      setState(() => _response = response);
     } catch (e) {
-      setState(() {
-        error = e.toString();
-      });
+      setState(() => _error = describeError(e));
+    } finally {
+      setState(() => _loading = false);
     }
   }
 
@@ -36,22 +39,30 @@ class _SetAuthTokenScreenState extends State<SetAuthTokenScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Set Auth Token')),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              Container(height: 20),
-              TextField(controller: _tokenController, decoration: inputDecoration('Auth Token')),
-              ElevatedButton(onPressed: _handleSetAuthToken, child: const Text('Submit')),
-              if (needsVerification != null)
-                Text(
-                  needsVerification! ? 'Verification required' : 'Verification not required',
-                  style: errorTextStyle,
-                ),
-              if (error != null) Text(error!, style: errorTextStyle),
-            ],
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 20),
+            TextField(
+              key: const Key('authToken'),
+              controller: _tokenController,
+              decoration: inputDecoration('Auth Token'),
+              obscureText: true,
+              autocorrect: false,
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              key: const Key('authTokenSubmit'),
+              onPressed: _loading ? null : _handleSetAuthToken,
+              child: const Text('Submit'),
+            ),
+            const SizedBox(height: 12),
+            if (_loading) const Center(child: CircularProgressIndicator()),
+            if (_response != null) VerificationNeeded(response: _response!, successMessage: 'Token set'),
+            if (_error != null) Text(_error!, style: errorTextStyle),
+          ],
         ),
       ),
     );

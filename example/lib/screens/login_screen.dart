@@ -1,8 +1,9 @@
+import 'package:doordeck_headless_sdk_flutter/doordeck_headless_sdk_flutter.dart';
 import 'package:doordeck_headless_sdk_flutter/models/assisted_register_ephemeral_key_response.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../styles/styles.dart';
-import '../utils/api_client.dart';
+import 'verification_needed.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -15,28 +16,26 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
-  String? error;
+  bool _loading = false;
+  AssistedRegisterEphemeralKeyResponse? _response;
+  String? _error;
 
-  Future<void> _handleLogin(BuildContext context) async {
+  Future<void> _handleLogin() async {
     setState(() {
-      error = null;
+      _loading = true;
+      _response = null;
+      _error = null;
     });
     try {
-      final AssistedRegisterEphemeralKeyResponse assistedRegisterEphemeralKeyResponse = await ApiClient.login(
-        _emailController.text,
+      final response = await DoordeckHeadlessSdkFlutter.login(
+        _emailController.text.trim(),
         _passwordController.text,
       );
-      if (assistedRegisterEphemeralKeyResponse.requiresVerification) {
-        setState(() {
-          error = "Requires verification";
-        });
-      } else {
-        if (context.mounted) {
-          Navigator.pop(context);
-        }
-      }
+      setState(() => _response = response);
     } catch (e) {
-      setState(() => error = e.toString());
+      setState(() => _error = describeError(e));
+    } finally {
+      setState(() => _loading = false);
     }
   }
 
@@ -44,27 +43,37 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Login')),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              Container(height: 20),
-              TextField(
-                controller: _emailController,
-                decoration: inputDecoration('Email'),
-                keyboardType: TextInputType.emailAddress,
-              ),
-              Container(height: 20),
-              TextField(
-                controller: _passwordController,
-                decoration: inputDecoration('Password'),
-                obscureText: true,
-              ),
-              ElevatedButton(onPressed: () => _handleLogin(context), child: const Text('Submit')),
-              if (error != null) Text(error!, style: errorTextStyle),
-            ],
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 20),
+            TextField(
+              key: const Key('loginEmail'),
+              controller: _emailController,
+              decoration: inputDecoration('Email'),
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              key: const Key('loginPassword'),
+              controller: _passwordController,
+              decoration: inputDecoration('Password'),
+              obscureText: true,
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              key: const Key('loginSubmit'),
+              onPressed: _loading ? null : _handleLogin,
+              child: const Text('Submit'),
+            ),
+            const SizedBox(height: 12),
+            if (_loading) const Center(child: CircularProgressIndicator()),
+            if (_response != null) VerificationNeeded(response: _response!, successMessage: 'Logged in'),
+            if (_error != null) Text(_error!, style: errorTextStyle),
+          ],
         ),
       ),
     );
