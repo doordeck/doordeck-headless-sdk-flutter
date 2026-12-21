@@ -1,3 +1,4 @@
+import 'package:doordeck_headless_sdk_flutter/models/api_environment.dart';
 import 'package:doordeck_headless_sdk_flutter/models/assisted_register_ephemeral_key_response.dart';
 import 'package:doordeck_headless_sdk_flutter/models/tile_locks_response.dart';
 import 'package:doordeck_headless_sdk_flutter/models/user_details_response.dart';
@@ -9,6 +10,14 @@ import 'doordeck_headless_sdk_flutter_platform_interface.dart';
 class MethodChannelDoordeckHeadlessSdkFlutter extends DoordeckHeadlessSdkFlutterPlatform {
   @visibleForTesting
   final methodChannel = const MethodChannel('doordeck_headless_sdk_flutter');
+
+  @override
+  Future<void> initialize(ApiEnvironment apiEnvironment) async {
+    await methodChannel.invokeMethod<void>(
+      'initialize',
+      {'apiEnvironment': apiEnvironment.nativeName},
+    );
+  }
 
   @override
   Future<AssistedRegisterEphemeralKeyResponse> login(

@@ -1,0 +1,55 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# FVM
+.fvm/
+
+# Flutter/Dart/Pub related
+# Libraries should not include pubspec.lock, per https://dart.dev/guides/libraries/private-files#pubspeclock.
+/pubspec.lock
+**/doc/api/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+/coverage/
+
+# Android related
+.gradle/
+.kotlin/
+.cxx/
+local.properties
+GeneratedPluginRegistrant.java
+key.properties
+
+# iOS related
+**/Pods/
+**/.symlinks/
+**/DerivedData/
+xcuserdata/
+**/Flutter/ephemeral/
+**/Flutter/Generated.xcconfig
+**/Flutter/flutter_export_environment.sh
+**/Flutter/Flutter.podspec
+**/Flutter/.last_build_id
+**/Runner/GeneratedPluginRegistrant.*
+
+# Native Doordeck SDK xcframework, downloaded by the podspec during pod install
+/ios/Frameworks/

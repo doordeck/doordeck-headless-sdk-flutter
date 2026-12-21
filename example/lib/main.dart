@@ -5,7 +5,7 @@ import 'package:doordeck_headless_sdk_flutter_example/screens/set_auth_token_scr
 import 'package:doordeck_headless_sdk_flutter_example/screens/unlock_device_screen.dart';
 import 'package:doordeck_headless_sdk_flutter_example/screens/user_details_screen.dart';
 import 'package:doordeck_headless_sdk_flutter_example/screens/verification_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   runApp(const DoordeckSdkHeadlessExampleApp());
@@ -18,7 +18,7 @@ class DoordeckSdkHeadlessExampleApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Doordeck Headless SDK',
-      theme: ThemeData(primarySwatch: Colors.blue),
+      theme: ThemeData(colorSchemeSeed: Colors.blue),
       initialRoute: '/',
       routes: {
         '/': (context) => const HomeScreen(),

@@ -3,179 +3,223 @@ import UIKit
 import DoordeckSDK
 
 public class DoordeckHeadlessSdkFlutterPlugin: NSObject, FlutterPlugin {
-  private var channel: FlutterMethodChannel!
-  private let doordeckSdk: Doordeck
-
-  override init() {
-    self.doordeckSdk = KDoordeckFactory().initialize(sdkConfig: SdkConfig.Builder().build())
-    super.init()
-  }
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(name: "doordeck_headless_sdk_flutter", binaryMessenger: registrar.messenger())
     let instance = DoordeckHeadlessSdkFlutterPlugin()
-    instance.channel = channel
     registrar.addMethodCallDelegate(instance, channel: channel)
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: Any]
+
     switch call.method {
-    case "login":
-      guard let args = call.arguments as? [String: Any],
-            let email = args["email"] as? String,
-            let password = args["password"] as? String else {
-        result(FlutterError(code: "INVALID_ARGS", message: "Missing email or password", details: nil))
+    case "initialize":
+      guard let name = args?["apiEnvironment"] as? String,
+            let apiEnvironment = Self.apiEnvironment(named: name) else {
+        result(Self.invalidArgs("Missing or invalid apiEnvironment"))
         return
       }
-      login(email: email, password: password, result: result)
+      respond(result, errorCode: "INITIALIZE_ERROR", before: {
+        DoordeckSdkHolder.selectApiEnvironment(apiEnvironment)
+      }) { _ in nil }
+
+    case "login":
+      guard let email = args?["email"] as? String,
+            let password = args?["password"] as? String else {
+        result(Self.invalidArgs("Missing email or password"))
+        return
+      }
+      respond(result, errorCode: "LOGIN_ERROR") { sdk in
+        try Self.setKeyPairIfNeeded(sdk)
+        _ = try await sdk.accountless().login(email: email, password: password)
+        do {
+          return try await Self.assistedRegisterEphemeralKey(sdk)
+        } catch {
+          throw CodedError(code: "NEEDS_VERIFICATION_ERROR", underlying: error)
+        }
+      }
 
     case "setAuthToken":
-      guard let args = call.arguments as? [String: Any],
-            let token = args["authToken"] as? String else {
-        result(FlutterError(code: "INVALID_ARGS", message: "Missing authToken", details: nil))
+      guard let token = args?["authToken"] as? String else {
+        result(Self.invalidArgs("Missing authToken"))
         return
       }
-      setAuthToken(token: token, result: result)
+      respond(result, errorCode: "NEEDS_VERIFICATION_ERROR") { sdk in
+        try Self.setKeyPairIfNeeded(sdk)
+        sdk.contextManager().setCloudAuthToken(token: token)
+        return try await Self.assistedRegisterEphemeralKey(sdk)
+      }
 
     case "verify":
-      guard let args = call.arguments as? [String: Any],
-            let code = args["code"] as? String else {
-        result(FlutterError(code: "INVALID_ARGS", message: "Missing code", details: nil))
+      guard let code = args?["code"] as? String else {
+        result(Self.invalidArgs("Missing code"))
         return
       }
-      verify(code: code, result: result)
+      respond(result, errorCode: "VERIFY_ERROR") { sdk in
+        _ = try await sdk.account().verifyEphemeralKeyRegistration(code: code, publicKey: nil, privateKey: nil)
+        return nil
+      }
 
     case "logout":
-      logout(result: result)
+      respond(result, errorCode: "LOGOUT_ERROR") { sdk in
+        try await sdk.account().logout()
+        return nil
+      }
 
     case "getUserDetails":
-      getUserDetails(result: result)
+      respond(result, errorCode: "USER_DETAILS_ERROR") { sdk in
+        let response = try await sdk.account().getUserDetails()
+        let contextManager = sdk.contextManager()
+        let tokenAboutToExpire = try await contextManager.isCloudAuthTokenInvalidOrExpired(checkServerInvalidation: false)
+        return response.toNativeMap(
+          userId: contextManager.getUserId()?.doordeckString,
+          certificateChainAboutToExpire: contextManager.isCertificateChainInvalidOrExpired(),
+          tokenAboutToExpire: tokenAboutToExpire.boolValue
+        )
+      }
 
     case "getLocksBelongingToTile":
-      guard let args = call.arguments as? [String: Any],
-            let tileId = args["tileId"] as? String else {
-        result(FlutterError(code: "INVALID_ARGS", message: "Missing tileId", details: nil))
+      guard let tileId = args?["tileId"] as? String else {
+        result(Self.invalidArgs("Missing tileId"))
         return
       }
-      getLocksBelongingToTile(tileId: tileId, result: result)
+      guard let tileUuid = UUID(uuidString: tileId) else {
+        result(Self.invalidArgs("Invalid tileId: \(tileId)"))
+        return
+      }
+      respond(result, errorCode: "LOCKS_ERROR") { sdk in
+        try await sdk.tiles().getLocksBelongingToTile(tileId: tileUuid).toNativeMap()
+      }
 
     case "unlockDevice":
-      guard let args = call.arguments as? [String: Any],
-            let lockId = args["lockId"] as? String else {
-        result(FlutterError(code: "INVALID_ARGS", message: "Missing lockId", details: nil))
+      guard let lockId = args?["lockId"] as? String else {
+        result(Self.invalidArgs("Missing lockId"))
         return
       }
-      unlockDevice(lockId: lockId, result: result)
+      guard let lockUuid = UUID(uuidString: lockId) else {
+        result(Self.invalidArgs("Invalid lockId: \(lockId)"))
+        return
+      }
+      respond(result, errorCode: "UNLOCK_ERROR") { sdk in
+        let now = Date()
+        let baseOperation = LockOperations.BaseOperation(
+          userId: nil,
+          userCertificateChain: nil,
+          userPrivateKey: nil,
+          lockId: lockUuid,
+          notBefore: now,
+          issuedAt: now,
+          expiresAt: now.addingTimeInterval(60),
+          jti: UUID()
+        )
+        let unlockOperation = LockOperations.UnlockOperation(baseOperation: baseOperation, directAccessEndpoints: nil)
+        try await sdk.lockOperations().unlock(unlockOperation: unlockOperation)
+        return nil
+      }
 
     default:
       result(FlutterMethodNotImplemented)
     }
   }
 
-  private func login(email: String, password: String, result: @escaping FlutterResult) {
-    setKeyPairIfNeeded()
-    doordeckSdk.accountless().login(email: email, password: password) { token, error in
-      if let error = error {
-        result(FlutterError(code: "LOGIN_ERROR", message: error.localizedDescription, details: error.localizedDescription))
-      } else {
-        self.respondNeedsVerification(result: result)
+  /// Runs `block` against the shared SDK and replies on the main thread, which Flutter requires.
+  ///
+  /// The tasks start on the main actor in the order the calls arrive, so whatever `before` sets
+  /// (the API environment) is in place before any later call reaches the SDK.
+  private func respond(
+    _ result: @escaping FlutterResult,
+    errorCode: String,
+    before: (@MainActor () -> Void)? = nil,
+    _ block: @escaping (Doordeck) async throws -> Any?
+  ) {
+    Task { @MainActor in
+      before?()
+      do {
+        let sdk = try await DoordeckSdkHolder.sdk()
+        result(try await block(sdk))
+      } catch let coded as CodedError {
+        let message = coded.underlying.localizedDescription
+        result(FlutterError(code: coded.code, message: message, details: message))
+      } catch {
+        result(FlutterError(code: errorCode, message: error.localizedDescription, details: error.localizedDescription))
       }
     }
   }
 
-  private func setAuthToken(token: String, result: @escaping FlutterResult) {
-    setKeyPairIfNeeded()
-    doordeckSdk.contextManager().setCloudAuthToken(token: token)
-    respondNeedsVerification(result: result)
+  /// A failure to report with `code` instead of the call's own error code.
+  private struct CodedError: Error {
+    let code: String
+    let underlying: Error
   }
 
-  private func verify(code: String, result: @escaping FlutterResult) {
-    doordeckSdk.account().verifyEphemeralKeyRegistration(code: code, privateKey: nil) { _, error in
-      if let error = error {
-        result(FlutterError(code: "VERIFY_ERROR", message: error.localizedDescription, details: error.localizedDescription))
-      } else {
-        result(nil)
-      }
+  private static func setKeyPairIfNeeded(_ sdk: Doordeck) throws {
+    if !sdk.contextManager().isKeyPairValid() {
+      let keyPair = try sdk.crypto().generateKeyPair()
+      sdk.contextManager().setKeyPair(publicKey: keyPair.public_, privateKey: keyPair.private_)
     }
   }
 
-  private func logout(result: @escaping FlutterResult) {
-    doordeckSdk.account().logout { error in
-      if let error = error {
-        result(FlutterError(code: "LOGOUT_ERROR", message: error.localizedDescription, details: error.localizedDescription))
-      } else {
-        result(nil)
-      }
+  private static func assistedRegisterEphemeralKey(_ sdk: Doordeck) async throws -> NSDictionary {
+    try await sdk.helper().assistedRegisterEphemeralKey(publicKey: nil, privateKey: nil).toNativeMap()
+  }
+
+  private static func apiEnvironment(named name: String) -> ApiEnvironment? {
+    switch name.uppercased() {
+    case "DEV": return ApiEnvironment.dev
+    case "STAGING": return ApiEnvironment.staging
+    case "PROD": return ApiEnvironment.prod
+    default: return nil
     }
   }
 
-  private func getUserDetails(result: @escaping FlutterResult) {
-    doordeckSdk.account().getUserDetails { response, error in
-      if let error = error {
-        result(FlutterError(code: "USER_DETAILS_ERROR", message: error.localizedDescription, details: error.localizedDescription))
-      } else if let response = response {
-        result(response.toNativeMap(
-          userId: self.doordeckSdk.contextManager().getUserId(),
-          certificateChainAboutToExpire: self.doordeckSdk.contextManager().isCertificateChainAboutToExpire(),
-          tokenAboutToExpire: self.doordeckSdk.contextManager().isCloudAuthTokenAboutToExpire()
-        ))
-      } else {
-        result(FlutterError(code: "USER_DETAILS_ERROR", message: "Unknown error", details: nil))
-      }
+  private static func invalidArgs(_ message: String) -> FlutterError {
+    FlutterError(code: "INVALID_ARGS", message: message, details: nil)
+  }
+}
+
+/// The SDK can be initialized once per process, and a process can host several Flutter engines,
+/// so every plugin instance shares this one. Only touched on the main actor.
+@MainActor
+private enum DoordeckSdkHolder {
+  private static var apiEnvironment: ApiEnvironment = ApiEnvironment.prod
+  private static var instance: Doordeck?
+  private static var initialization: Task<Doordeck, Error>?
+
+  /// The shared SDK, initialized on first use against the selected environment (production by default).
+  static func sdk() async throws -> Doordeck {
+    if let instance = instance {
+      return instance
+    }
+    if let initialization = initialization {
+      return try await initialization.value
+    }
+    let selected = apiEnvironment
+    let task = Task<Doordeck, Error> {
+      let sdkConfig = try SdkConfig.Builder()
+        .setApiEnvironment(apiEnvironment: selected)
+        .build()
+      return try await KDoordeckFactory().initialize(sdkConfig: sdkConfig)
+    }
+    initialization = task
+    do {
+      let sdk = try await task.value
+      instance = sdk
+      initialization = nil
+      // In case another environment was selected while this one was initializing.
+      sdk.contextManager().setApiEnvironment(apiEnvironment: apiEnvironment)
+      return sdk
+    } catch {
+      // Let a later call try again.
+      initialization = nil
+      throw error
     }
   }
 
-  private func getLocksBelongingToTile(tileId: String, result: @escaping FlutterResult) {
-    doordeckSdk.tiles().getLocksBelongingToTile(tileId: tileId) { response, error in
-      if let error = error {
-        result(FlutterError(code: "LOCKS_ERROR", message: error.localizedDescription, details: error.localizedDescription))
-      } else if let response = response {
-        result(response.toNativeMap())
-      } else {
-        result(FlutterError(code: "LOCKS_ERROR", message: "Unknown error", details: nil))
-      }
-    }
-  }
-
-  private func unlockDevice(lockId: String, result: @escaping FlutterResult) {
-    let base = LockOperations.BaseOperation(
-      userId: nil,
-      userCertificateChain: nil,
-      userPrivateKey: nil,
-      lockId: lockId,
-      notBefore: Int32(Date().timeIntervalSince1970),
-      issuedAt: Int32(Date().timeIntervalSince1970),
-      expiresAt: Int32(Date().addingTimeInterval(60).timeIntervalSince1970),
-      jti: UUID().uuidString
-    )
-    let unlock = LockOperations.UnlockOperation(baseOperation: base, directAccessEndpoints: nil)
-
-    doordeckSdk.lockOperations().unlock(unlockOperation: unlock) { error in
-      if let error = error {
-        result(FlutterError(code: "UNLOCK_ERROR", message: error.localizedDescription, details: nil))
-      } else {
-        result(nil)
-      }
-    }
-  }
-
-  private func setKeyPairIfNeeded() {
-    if !doordeckSdk.contextManager().isKeyPairValid() {
-      let kp = doordeckSdk.crypto().generateKeyPair()
-      doordeckSdk.contextManager().setKeyPair(publicKey: kp.public_, privateKey: kp.private_)
-    }
-  }
-
-  private func respondNeedsVerification(result: @escaping FlutterResult) {
-    doordeckSdk.helper().assistedRegisterEphemeralKey(publicKey: nil) { response, error in
-      if let error = error {
-        result(FlutterError(code: "NEEDS_VERIFICATION_ERROR", message: error.localizedDescription, details: error.localizedDescription))
-      } else if let response = response {
-        result(response.toNativeMap())
-      } else {
-        result(FlutterError(code: "NEEDS_VERIFICATION_ERROR", message: "Unknown error", details: nil))
-      }
-    }
+  /// Selects the environment for the SDK, pointing the running SDK at it if there is one.
+  static func selectApiEnvironment(_ apiEnvironment: ApiEnvironment) {
+    self.apiEnvironment = apiEnvironment
+    instance?.contextManager().setApiEnvironment(apiEnvironment: apiEnvironment)
   }
 }
 
@@ -183,16 +227,19 @@ public class DoordeckHeadlessSdkFlutterPlugin: NSObject, FlutterPlugin {
 
 extension AssistedRegisterEphemeralKeyResponse {
   func toNativeMap() -> NSDictionary {
-    return ["requiresVerification": requiresVerification]
+    return [
+      "requiresVerification": requiresVerification,
+      "requiresRetry": requiresRetry
+    ]
   }
 }
 
 extension TileLocksResponse {
   func toNativeMap() -> NSDictionary {
     return [
-      "siteId": siteId,
-      "tileId": tileId,
-      "deviceIds": deviceIds
+      "siteId": siteId.doordeckString,
+      "tileId": tileId.doordeckString,
+      "deviceIds": deviceIds.map { $0.doordeckString }
     ]
   }
 }
@@ -211,4 +258,7 @@ extension UserDetailsResponse {
   }
 }
 
-
+extension UUID {
+  /// Lowercase, as the API and the Android plugin send IDs; `uuidString` is uppercase.
+  var doordeckString: String { uuidString.lowercased() }
+}
